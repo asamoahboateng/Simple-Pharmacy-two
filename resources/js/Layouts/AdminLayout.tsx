@@ -21,7 +21,14 @@ const navigation: NavItem[] = [
 const ROW = 52;
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
-    const { url, props } = usePage<{ name: string }>();
+    const { url, props } = usePage<{
+        name: string;
+        auth: {
+            user: { name: string; email: string; is_admin: boolean } | null;
+            initials: string;
+            user_role: string[];
+        };
+    }>();
     const [expanded, setExpanded] = useExpandedRail();
     const [hovered, setHovered] = useState<number | null>(null);
     const search = useRef<HTMLInputElement>(null);
@@ -197,14 +204,16 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                     {/* Current user: avatar with an online dot, plus shift details when expanded */}
                     <div className="flex items-center gap-3 rounded-full bg-rail-soft p-1">
                         <span className="relative flex size-9 shrink-0 items-center justify-center rounded-full bg-highlight text-xs font-semibold text-rail">
-                            EV
+                            {props.auth.initials}
                             <span className="absolute right-0 bottom-0 size-2.5 rounded-full bg-emerald-400 ring-2 ring-rail-soft" />
                         </span>
                         <span
                             className={`min-w-0 text-sm leading-tight transition-opacity ${expanded ? 'opacity-100' : 'opacity-0'}`}
                         >
-                            <span className="block truncate font-medium text-white">On shift</span>
-                            <span className="block truncate text-xs text-white/50">Counter 1</span>
+                            <span className="block truncate font-medium text-white">{props.auth.user?.name}</span>
+                            <span className="block truncate text-xs text-white/50">
+                                {props.auth.user_role.join(', ')}
+                            </span>
                         </span>
                     </div>
                 </div>

@@ -12,6 +12,7 @@ func createUsersTable(ctx context.Context) error {
 		table.ID()
 		table.UUID("uuid").Unique()
 		table.String("name")
+		table.String("slug")
 		table.String("email").Unique()
 		table.Timestamp("email_verified_at").Nullable()
 		table.String("password")

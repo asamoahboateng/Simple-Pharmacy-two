@@ -65,6 +65,7 @@ const Login = ({ status, canLoginAs }: Props) => (
 
 Login.layout = (page: ReactNode) => (
     <AuthLayout
+        guestOnly
         title="Sign in"
         description="Use your staff email to open the counter."
         switchTo={{ prompt: 'No account yet?', label: 'Create one', href: '/register' }}

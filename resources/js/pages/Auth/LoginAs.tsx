@@ -83,6 +83,7 @@ const LoginAs = () => {
 
 LoginAs.layout = (page: ReactNode) => (
     <AuthLayout
+        guestOnly
         title="Log in as"
         description="Development only. Enter an email to sign in as that user."
         switchTo={{ prompt: 'Have a password?', label: 'Sign in', href: '/login' }}
