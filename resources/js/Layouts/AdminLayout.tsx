@@ -7,18 +7,36 @@ type NavItem = {
     href: string;
     icon: (props: SVGProps<SVGSVGElement>) => ReactNode;
     alert?: boolean;
+    // Also show in the mobile bottom bar; the sidebar always shows every item
+    onBottomNav?: boolean;
+    // Turns the item into a dropdown in the sidebar; the bottom bar still links to href
+    children?: { label: string; href: string }[];
 };
 
 const navigation: NavItem[] = [
-    { label: 'Overview', href: '/dashboard', icon: OverviewIcon },
-    { label: 'Prescriptions', href: '/prescriptions', icon: PrescriptionIcon, alert: true },
-    { label: 'Point of sale', href: '/pos', icon: RegisterIcon },
+    { label: 'Overview', href: '/dashboard', icon: OverviewIcon, onBottomNav: true },
+    { label: 'Prescriptions', href: '/prescriptions', icon: PrescriptionIcon, alert: true, onBottomNav: true },
+    { label: 'Point of sale', href: '/pos', icon: RegisterIcon, onBottomNav: true },
     { label: 'Reports', href: '/reports', icon: ChartIcon },
-    { label: 'Shift ledger', href: '/ledger', icon: LedgerIcon },
+    { label: 'Shift ledger', href: '/ledger', icon: LedgerIcon, onBottomNav: true },
+    {
+        label: 'Users',
+        href: '/users',
+        icon: UsersIcon,
+        onBottomNav: true,
+        children: [
+            { label: 'All users', href: '/users' },
+            { label: 'Add user', href: '/users/create' },
+        ],
+    },
 ];
+
+const bottomNavigation = navigation.filter((item) => item.onBottomNav);
 
 // Nav rows are h-11 (44px) with gap-2 (8px); the capsule moves in these steps.
 const ROW = 52;
+// Dropdown links are h-9 (36px) with a 4px gap above each.
+const CHILD_ROW = 40;
 
 export default function AdminLayout({ children }: { children: ReactNode }) {
     const { url, props } = usePage<{
@@ -34,8 +52,23 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
     const search = useRef<HTMLInputElement>(null);
     const time = useClock();
 
-    const active = navigation.findIndex((item) => url === item.href || url.startsWith(`${item.href}/`));
+    const path = url.split(/[?#]/)[0];
+    const active = navigation.findIndex((item) => path === item.href || path.startsWith(`${item.href}/`));
     const marked = hovered ?? active;
+
+    // One dropdown is open at a time, starting with the current page's
+    const [openMenu, setOpenMenu] = useState<number | null>(active);
+    const submenuHeight = (index: number) =>
+        expanded && index === openMenu ? (navigation[index]?.children?.length ?? 0) * CHILD_ROW : 0;
+    // Distance from the top of the list to a row, including any dropdown open above it
+    const rowTop = (index: number) =>
+        Math.max(index, 0) * ROW + (openMenu !== null && openMenu < index ? submenuHeight(openMenu) : 0);
+
+    const toggleMenu = (index: number) => {
+        // The collapsed rail has no room for a dropdown, so expand it first
+        setOpenMenu(expanded && openMenu === index ? null : index);
+        setExpanded(true);
+    };
 
     useEffect(() => {
         const onKey = (e: KeyboardEvent) => {
@@ -93,7 +126,7 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                         className={`absolute top-0 -left-px h-11 w-1 rounded-r-full bg-action transition-[transform,opacity] duration-300 ease-out motion-reduce:transition-none ${
                             active < 0 ? 'opacity-0' : 'opacity-100'
                         }`}
-                        style={{ transform: `translateY(${Math.max(active, 0) * ROW}px)` }}
+                        style={{ transform: `translateY(${rowTop(active)}px)` }}
                     />
                     {/* Sliding capsule: follows hover/focus and springs back to the current page */}
                     <span
@@ -101,50 +134,96 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                         className={`absolute inset-x-4 top-0 h-11 rounded-full transition-[transform,opacity,background-color] duration-300 ease-[cubic-bezier(.3,1.4,.5,1)] motion-reduce:transition-none ${
                             marked < 0 ? 'opacity-0' : 'opacity-100'
                         } ${marked === active ? 'bg-highlight' : 'bg-white/10'}`}
-                        style={{ transform: `translateY(${Math.max(marked, 0) * ROW}px)` }}
+                        style={{ transform: `translateY(${rowTop(marked)}px)` }}
                     />
 
                     {/* Nav links: relative so they stack above the two sliding indicators */}
                     <ul className="relative flex flex-col gap-2">
                         {navigation.map((item, index) => {
                             const current = index === active;
+                            const submenuId = `submenu-${index}`;
+                            const row = {
+                                'aria-label': expanded ? undefined : item.label,
+                                onMouseEnter: () => setHovered(index),
+                                onFocus: () => setHovered(index),
+                                onBlur: () => setHovered(null),
+                                className: `flex h-11 w-full items-center gap-3 rounded-full px-[13px] text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight ${
+                                    current && marked === active
+                                        ? 'text-rail'
+                                        : current
+                                          ? 'text-white'
+                                          : 'hover:text-white'
+                                }`,
+                            };
+                            const content = (
+                                <>
+                                    {/* Icon, plus the pulsing alert dot for items that need attention */}
+                                    <span className="relative shrink-0">
+                                        <item.icon className="size-[18px]" />
+                                        {item.alert && (
+                                            <span className="absolute -top-1 -right-1 flex size-2">
+                                                <span className="absolute inset-0 animate-ping rounded-full bg-alert/70 motion-reduce:hidden" />
+                                                <span className="relative size-2 rounded-full bg-alert ring-2 ring-rail" />
+                                            </span>
+                                        )}
+                                    </span>
+                                    {/* Label: fades in when expanded and stays in the DOM so the width animation stays smooth */}
+                                    <span
+                                        className={`whitespace-nowrap transition-opacity duration-200 ${
+                                            expanded ? 'opacity-100' : 'opacity-0'
+                                        }`}
+                                    >
+                                        {item.label}
+                                    </span>
+                                </>
+                            );
 
                             return (
                                 <li key={item.href} className="group relative">
-                                    <Link
-                                        href={item.href}
-                                        aria-current={current ? 'page' : undefined}
-                                        aria-label={expanded ? undefined : item.label}
-                                        onMouseEnter={() => setHovered(index)}
-                                        onFocus={() => setHovered(index)}
-                                        onBlur={() => setHovered(null)}
-                                        className={`flex h-11 items-center gap-3 rounded-full px-[13px] text-sm font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-highlight ${
-                                            current && marked === active
-                                                ? 'text-rail'
-                                                : current
-                                                  ? 'text-white'
-                                                  : 'hover:text-white'
-                                        }`}
-                                    >
-                                        {/* Icon, plus the pulsing alert dot for items that need attention */}
-                                        <span className="relative shrink-0">
-                                            <item.icon className="size-[18px]" />
-                                            {item.alert && (
-                                                <span className="absolute -top-1 -right-1 flex size-2">
-                                                    <span className="absolute inset-0 animate-ping rounded-full bg-alert/70 motion-reduce:hidden" />
-                                                    <span className="relative size-2 rounded-full bg-alert ring-2 ring-rail" />
-                                                </span>
-                                            )}
-                                        </span>
-                                        {/* Label: fades in when expanded and stays in the DOM so the width animation stays smooth */}
-                                        <span
-                                            className={`whitespace-nowrap transition-opacity duration-200 ${
-                                                expanded ? 'opacity-100' : 'opacity-0'
-                                            }`}
+                                    {item.children ? (
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleMenu(index)}
+                                            aria-expanded={expanded && openMenu === index}
+                                            aria-controls={submenuId}
+                                            {...row}
                                         >
-                                            {item.label}
-                                        </span>
-                                    </Link>
+                                            {content}
+                                            <ChevronIcon
+                                                className={`ml-auto size-4 shrink-0 transition-[transform,opacity] duration-300 motion-reduce:transition-none ${
+                                                    openMenu === index ? 'rotate-180' : ''
+                                                } ${expanded ? 'opacity-100' : 'opacity-0'}`}
+                                            />
+                                        </button>
+                                    ) : (
+                                        <Link href={item.href} aria-current={current ? 'page' : undefined} {...row}>
+                                            {content}
+                                        </Link>
+                                    )}
+
+                                    {/* Dropdown: inert while closed so its links can't be reached by keyboard */}
+                                    {item.children && (
+                                        <ul
+                                            id={submenuId}
+                                            inert={submenuHeight(index) === 0}
+                                            className="overflow-hidden transition-[height] duration-300 ease-out motion-reduce:transition-none"
+                                            style={{ height: submenuHeight(index) }}
+                                        >
+                                            {item.children.map((child) => (
+                                                <li key={child.href} className="pt-1 pl-[43px]">
+                                                    <Link
+                                                        href={child.href}
+                                                        aria-current={path === child.href ? 'page' : undefined}
+                                                        className={`flex h-9 items-center rounded-full px-3 text-sm whitespace-nowrap transition-colors hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-highlight ${
+                                                            path === child.href ? 'font-medium text-white' : ''
+                                                        }`}
+                                                    >
+                                                        {child.label}
+                                                    </Link>
+                                                </li>
+                                            ))}
+                                        </ul>
+                                    )}
 
                                     {/* Tooltip: only in collapsed mode, shown on hover or keyboard focus */}
                                     {!expanded && (
@@ -290,14 +369,14 @@ export default function AdminLayout({ children }: { children: ReactNode }) {
                 aria-label="Main"
                 className="fixed inset-x-3 bottom-3 z-30 flex justify-around rounded-[24px] bg-rail p-2 shadow-[0_20px_40px_-16px_rgb(15_42_74/0.55)] md:hidden"
             >
-                {navigation.map((item, index) => (
+                {bottomNavigation.map((item) => (
                     <Link
                         key={item.href}
                         href={item.href}
                         aria-label={item.label}
-                        aria-current={index === active ? 'page' : undefined}
+                        aria-current={item === navigation[active] ? 'page' : undefined}
                         className={`relative flex size-12 items-center justify-center rounded-full transition-colors ${
-                            index === active ? 'bg-highlight text-rail' : 'text-white/70'
+                            item === navigation[active] ? 'bg-highlight text-rail' : 'text-white/70'
                         }`}
                     >
                         <item.icon className="size-5" />
@@ -416,6 +495,14 @@ function CollapseIcon(props: SVGProps<SVGSVGElement>) {
     );
 }
 
+function ChevronIcon(props: SVGProps<SVGSVGElement>) {
+    return (
+        <Icon {...props}>
+            <path d="m6 9 6 6 6-6" />
+        </Icon>
+    );
+}
+
 function LogoutIcon(props: SVGProps<SVGSVGElement>) {
     return (
         <Icon {...props}>
@@ -446,6 +533,15 @@ function PlusIcon(props: SVGProps<SVGSVGElement>) {
     return (
         <Icon {...props} strokeWidth={2.2}>
             <path d="M12 5v14M5 12h14" />
+        </Icon>
+    );
+}
+
+function UsersIcon(props: SVGProps<SVGSVGElement>) {
+    return (
+        <Icon {...props}>
+            <circle cx="9" cy="8" r="3.5" />
+            <path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M15.5 4.8a3.5 3.5 0 0 1 0 6.4M17.5 14.6c2.1.9 3.5 3 3.5 5.4" />
         </Icon>
     );
 }

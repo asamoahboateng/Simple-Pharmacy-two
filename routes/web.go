@@ -24,6 +24,17 @@ func Web(route *routing.Router, cfg *config.Config) {
 	route.Middleware(auth.Authenticate{}).Group(func(route *routing.Router) {
 		route.Inertia("/dashboard", "Dashboard").Name("dashboard")
 		route.Post("/logout", users.Logout).Name("logout")
+
+		// for users routes
+		route.Prefix("/users").Group(func(route *routing.Router) {
+			route.Get("/", users.Index).Name("users.index")
+			route.Get("/{user:uuid}", users.Show).Name("users.show")
+			// route.Get("/create", users.Create).Name("users.create")
+			// route.Post("/", users.Store).Name("users.store")
+			// route.Get("/{id}/edit", users.Edit).Name("users.edit")
+			// route.Put("/{id}", users.Update).Name("users.update")
+			// route.Delete("/{id}", users.Destroy).Name("users.destroy")
+		})
 	})
 
 	// authentication routes
