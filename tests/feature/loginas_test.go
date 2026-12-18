@@ -20,6 +20,7 @@ func TestDevelopersCanLogInAsAUserByEmail(t *testing.T) {
 	client.Post("/loginas", url.Values{"email": {user.Email}}).
 		AssertRedirect("/dashboard").
 		AssertAuthenticatedAs(&user)
+	client.Get("/loginas").AssertOK().AssertProp("auth.user.name", user.Name)
 }
 
 func TestLogInAsRejectsAnUnknownEmail(t *testing.T) {

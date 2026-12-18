@@ -60,6 +60,7 @@ const Register = () => (
 
 Register.layout = (page: ReactNode) => (
     <AuthLayout
+        guestOnly
         title="Create an account"
         description="Set up your staff login for the dispensary."
         switchTo={{ prompt: 'Already have an account?', label: 'Sign in', href: '/login' }}
